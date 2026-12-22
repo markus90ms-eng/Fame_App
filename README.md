@@ -34,6 +34,8 @@ python3 -m http.server 8080
 | `#/confirm`, `#/reset` | Bestätigungs-Mail abwarten; neues Passwort nach dem Mail-Link |
 | `#/donate` | Einzahlen: Diamanten, die man noch nicht besitzt, sind nur als leuchtende Silhouette mit „?“ zu sehen. Sammlung (x von 5 entdeckt), Betrag per Eintippen, +/− oder Regler, Hinweis „Nur noch X € bis …“ mit Freischalten-Knopf |
 | `#/card` | Fame-Card liegt verdeckt da. Antippen baut Spannung auf (Wackeln, Glühen, steigende Töne), dann dreht sie sich mit Lichtblitz, Funken und Gewinn-Sound um. Je höher die Stufe, desto größer der Moment |
+| `#/cards`, `#/card/<Seriennummer>` | Sammlung aller eigenen Cards; eine bestimmte Card ansehen und durchblättern |
+| `#/konto-loeschen` | Konto löschen (Edge Function `delete-account`) |
 | `#/ranking/region` | Ranking im Bundesland: Kennzahlen, Podest mit Avataren, Rangliste, Deutschland-Kachelkarte (antippbar) und Bundesländer-Duell, eigene Platzierung unten fixiert |
 | `#/ranking/country` | Ranking im Land, dazu das Länder-Duell |
 

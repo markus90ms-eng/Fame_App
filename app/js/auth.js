@@ -223,6 +223,25 @@ export const resetTestOrders = () => wrap(async () => {
   return error ? { error: error.message || 'db' } : { ok: true, deleted: data };
 });
 
+// ---- Konto löschen ------------------------------------------------------------------------------
+
+// Löscht das angemeldete Konto über die Edge Function "delete-account". Fehler: login, blocked,
+// payment_pending (offene Zahlung), setup (Server noch nicht eingerichtet), db, server.
+export const deleteAccount = () => wrap(async () => {
+  if (!authReady()) return { error: 'config' };
+  const c = await sb();
+  const { data: { session } } = await c.auth.getSession();
+  if (!session) return { error: 'login' };
+  const { data, error } = await c.functions.invoke('delete-account', { body: { confirm: true } });
+  if (error || !data?.ok) {
+    let code = data?.error || error?.message || 'server';
+    try { code = (await error?.context?.json())?.error || code; } catch { /* keine JSON-Antwort */ }
+    return { error: code };
+  }
+  try { await c.auth.signOut({ scope: 'local' }); } catch { /* Konto gibt es nicht mehr */ }
+  return { ok: true };
+});
+
 // ---- Online-Widerruf ----------------------------------------------------------------------------
 
 // Widerrufserklärung speichern (Tabelle "withdrawals", siehe server/supabase.sql). Geht auch ohne Login.

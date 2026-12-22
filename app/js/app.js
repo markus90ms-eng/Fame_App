@@ -12,8 +12,8 @@ import {
 } from './ui.js';
 import { playMoonStory } from './story.js';
 import { tick, plink, stageTick, classDrop, buzz, unlockAudio, buildup, boost, startTension, revealMusic, startCelebration, themeReveal, themeLoop, themeJingle, isMuted, setMuted } from './fx.js';
-import { createDiamond } from './diamond3d.js';
-import { photoGem } from './gemphoto.js';
+import { createDiamond } from './gem-lazy.js';
+import { photoGem, gemSrc } from './gemphoto.js';
 import { homeGemTilt } from './home-gem-tilt.js';
 import { mineStage14Wall } from './cave-reveal.js';
 import { facetArt, facetMask, svgUrl, holoStrength } from './cardfx.js';
@@ -85,7 +85,7 @@ function saveUser(u = state.user) {
 const saveDraft = () => store.set('regdraft', state.regDraft);
 
 // Version (gleich wie der Cache-Name in sw.js) – klein unten auf der Startseite, zum Prüfen von Updates
-export const APP_VERSION = '121';
+export const APP_VERSION = '122';
 // Fassung von AGB und Widerrufsbelehrung, der beim Kauf zugestimmt wird
 const LEGAL_VERSION = '2026-10';
 
@@ -106,10 +106,12 @@ const routes = {
   finish: finishPage,
   accounts: accountsPage,
   donate: donate,
-  card: card,
+  card: () => card(),
+  cards: cardsPage,
   check: () => checkPage(''),
   terms: terms,
   profil: profilePage,
+  'konto-loeschen': deletePage,
   widerruf: withdrawPage,
   'pay/ok': payPage,
   'pay/cancel': payCancel,
@@ -128,22 +130,26 @@ const PLAIN = /^(intro\/|login|register|confirm|reset)/;
 const HOMAGE = { 14: 'cave', 30: 'moon', 76: 'neon', 98: 'ocean' };
 // Stufe der zuletzt aufgedeckten Card: Ein Hommage-Thema erscheint erst, wenn die Card umgedreht
 // wurde – sonst würde es verraten, welcher Stein unter der verdeckten Card liegt.
-function shownStage() {
-  const c = [...(state.account.cards || [])].reverse().find((x) => x.revealed !== false);
-  if (!c) return 0;
-  return c.stage || TIERS.find((x) => x.id === c.tier)?.stage || tierFor(c.total || 0).stage;
+// view: eine bestimmte Card (Seite #/card/<Seriennummer>), sonst zählt die neueste.
+function shownStage(view = null) {
+  const c = [...(view ? [view] : state.account.cards || [])].reverse().find((x) => x.revealed !== false);
+  return c ? tierOfCard(c).stage : 0;
 }
-function luxClass() {
-  if (!state.user || !state.account.total) return {};
-  const stage = shownStage();
+const tierOfCard = (c) => TIERS.find((x) => x.id === c.tier) || TIERS[c.stage - 1] || tierFor(c.total || 0);
+const cardBySerial = (serial) => (state.account.cards || []).find((c) => c.serial === serial) || null;
+const viewedCard = (path) => (path.startsWith('card/') ? cardBySerial(decodeURIComponent(path.slice(5))) : null);
+function luxClass(view = null) {
+  if (!state.user || !(view || state.account.total)) return {};
+  const stage = shownStage(view);
   if (HOMAGE[stage]) return { lux: 'holo', hom: HOMAGE[stage], stage };
-  const cls = classFor(state.account.total);
+  const cls = classFor(view ? view.total || 0 : state.account.total);
   return cls >= 8 ? { lux: cls === 9 ? 'holo' : 'gold' } : {};
 }
 function luxify(el, path) {
+  const view = viewedCard(path);
   // Stufe 82 (Diamant): kleine Diamanten statt Funken – erst nach dem Aufdecken, ab 83 wieder Funken
-  document.documentElement.dataset.fx = !PLAIN.test(path) && state.user && shownStage() === 82 ? 'diamond' : '';
-  const { lux = '', hom = '', stage } = PLAIN.test(path) ? {} : luxClass();
+  document.documentElement.dataset.fx = !PLAIN.test(path) && state.user && shownStage(view) === 82 ? 'diamond' : '';
+  const { lux = '', hom = '', stage } = PLAIN.test(path) ? {} : luxClass(view);
   document.documentElement.dataset.lux = hom || lux;
   // alten Look entfernen (wichtig beim Umdrehen einer Card: dann wechselt das Thema sofort)
   el.classList.remove('lux', 'lux--gold', 'lux--holo', 'hom', ...[...el.classList].filter((c) => c.startsWith('hom--')));
@@ -273,7 +279,8 @@ function render() {
 function renderScreen(flying) {
   let path = location.hash.replace(/^#\/?/, '');
   if (!RANKING_LIVE && /^ranking(\/|$)/.test(path)) { history.replaceState(null, '', '#/'); path = ''; }
-  const screen = routes[path] || (path.startsWith('check/') ? () => checkPage(decodeURIComponent(path.slice(6))) : splash);
+  const screen = routes[path] || (path.startsWith('check/') ? () => checkPage(decodeURIComponent(path.slice(6)))
+    : path.startsWith('card/') ? () => card(viewedCard(path)?.serial || '-') : splash);
   cleanup?.();
   cleanup = null;
   const { html, mount } = screen();
@@ -339,7 +346,7 @@ function centerIn(canvas, el) {
 
 // Stufen aller bisher aufgedeckten Edelsteine.
 function collectedStages() {
-  return new Set((state.account.cards || []).filter((c) => c.stage && c.revealed !== false).map((c) => c.stage));
+  return new Set((state.account.cards || []).filter((c) => c.revealed !== false).map((c) => tierOfCard(c).stage));
 }
 
 // Das eigene Konto als Eintrag fürs Ranking.
@@ -423,6 +430,9 @@ const PF_IC = {
   doc: pfIcon('<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6"/>'),
   lock: pfIcon('<rect x="6" y="11" width="12" height="9" rx="1.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>'),
   scale: pfIcon('<path d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 6h5zM19 8l-2.5 6h5z"/>'),
+  cards: pfIcon('<rect x="4" y="7" width="11" height="14" rx="1.5"/><path d="M8.5 7V4.5A1.5 1.5 0 0 1 10 3h8.5A1.5 1.5 0 0 1 20 4.5v11a1.5 1.5 0 0 1-1.5 1.5H15"/>'),
+  prev: pfIcon('<path d="M14.5 5.5 8 12l6.5 6.5"/>'),
+  next: pfIcon('<path d="M9.5 5.5 16 12l-6.5 6.5"/>'),
   out: pfIcon('<path d="M14 4h4.5v16H14"/><path d="M10 8l-4 4 4 4M6 12h9"/>'),
 };
 
@@ -1336,11 +1346,84 @@ function clearLocal() {
 async function logout() {
   await auth.signOut();
   clearLocal();
-  toast('Du bist abgemeldet.');
+  toast(t('Du bist abgemeldet.'));
   goOrRender('');
 }
 
-// Bedingungen: Platzhalter, der Text folgt
+// Konto löschen: erklären, was passiert, dann das Wort eintippen. Gelöscht wird auf dem Server (Edge Function
+// "delete-account"); Belege zu bezahlten Käufen bleiben dort ohne Konto-Bezug erhalten (Aufbewahrungspflicht).
+function deletePage() {
+  if (!state.user) return emptyScreen('login');
+  const n = state.account.cards?.length || 0;
+  const word = t('LÖSCHEN');
+  return {
+    html: `<section class="screen screen--profile screen--delete">
+      ${backButton()}
+      <h1 class="del-title">${t('Konto löschen')}</h1>
+      <p class="del-text">${t('Das lässt sich nicht rückgängig machen. Gelöscht werden:')}</p>
+      <ul class="del-list">
+        ${n ? `<li>${n === 1 ? t('deine Card') : t('deine {n} Cards', { n })} ${t('und dein Fame-Wert von {x}', { x: money(state.account.total || 0) })}</li>` : ''}
+        <li>${t('dein Login und deine E-Mail-Adresse im Konto')}</li>
+        <li>${t('deine verbundenen Accounts und Einstellungen')}</li>
+      </ul>
+      ${n ? `<p class="del-text"><b>${t('Du bekommst kein Geld zurück.')}</b> ${t('Belege zu deinen Käufen müssen wir gesetzlich aufbewahren. Mehr dazu in der {link}.', { link: legalLink(PRIVACY_URL(), t('Datenschutzerklärung')) })}</p>` : ''}
+      <form data-form novalidate>
+        <label class="field"><span>${t('Zum Bestätigen {word} eintippen', { word })}</span><input name="word" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+        <p class="form-error" data-error role="alert" hidden></p>
+        <button class="del-btn" type="submit" data-submit disabled>${t('Konto endgültig löschen')}</button>
+      </form>
+      <button class="link del-cancel" type="button" data-back>${t('Abbrechen')}</button>
+    </section>`,
+    mount(el) {
+      const form = el.querySelector('[data-form]');
+      const btn = el.querySelector('[data-submit]');
+      const err = el.querySelector('[data-error]');
+      const ok = () => form.word.value.trim().toUpperCase() === word;
+      form.word.addEventListener('input', () => { btn.disabled = !ok(); });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!ok() || btn.classList.contains('is-busy')) return;
+        err.hidden = true;
+        btn.classList.add('is-busy');
+        btn.disabled = true;
+        btn.textContent = t('Wird gelöscht …');
+        clearTimeout(syncTimer);
+        const r = await auth.deleteAccount();
+        if (r.ok) {
+          wipeDevice();
+          toast(t('Dein Konto ist gelöscht.'));
+          history.replaceState(null, '', '#/');
+          render();
+          return;
+        }
+        btn.classList.remove('is-busy');
+        btn.disabled = false;
+        btn.textContent = t('Konto endgültig löschen');
+        const mail = 'Fame.app.2026@gmail.com';
+        err.textContent = r.error === 'login' ? t('Bitte melde dich neu an und versuch es nochmal.')
+          : r.error === 'payment_pending' ? t('Eine Zahlung ist noch nicht abgeschlossen. Versuch es in etwa einer Stunde nochmal.')
+            : r.error === 'blocked' ? t('Zu deinem Konto läuft noch ein Zahlungsfall. Bitte schreib uns: {mail}', { mail })
+              : t('Das hat nicht geklappt, dein Konto besteht weiter. Versuch es nochmal oder schreib uns: {mail}', { mail });
+        err.hidden = false;
+        buzz(30);
+      });
+    },
+  };
+}
+
+// Nach dem Löschen: alles von diesem Gerät entfernen, nur die Sprache bleibt
+function wipeDevice() {
+  clearLocal();
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith('fame.') && k !== 'fame.lang').forEach((k) => localStorage.removeItem(k));
+  } catch { /* privat/blockiert */ }
+  state.regDraft = { accounts: {}, verified: {}, onCard: [] };
+  state.amount = 100;
+  state.accepted = false;
+  state.after = null;
+}
+
+// Rechtliches: Übersicht aller Texte
 function terms() {
   const row = (href, title, sub) => `<a class="legal-row" href="${href}" target="_blank" rel="noopener"><b>${title}</b><small>${sub}</small><span aria-hidden="true">→</span></a>`;
   return {
@@ -1384,6 +1467,7 @@ function profilePage() {
       </header>
       <h2 class="prof-sec">${t('Konto')}</h2>
       <nav class="prof-list">
+        ${own ? row('#/cards', PF_IC.cards, t('Meine Cards'), acc.cards.length === 1 ? t('1 Card') : t('{n} Cards', { n: acc.cards.length })) : ''}
         ${u ? row('#/accounts', PF_IC.link, t('Accounts verbinden'), t('{n} von {m} verbunden', { n: linkedIds(u).length, m: PLATFORMS.length }))
           + (own && last.revealed !== false ? `<button class="prof-row" type="button" data-avatar-open><span class="prof-ic">${PF_IC.frame}</span><span class="prof-txt"><b>${t('Profilbild mit Rahmen')}</b><small>${t('Für Instagram und TikTok')}</small></span><span class="prof-go" aria-hidden="true">→</span></button>` : '')
           : row('#/login', PF_IC.login, t('Anmelden'), t('Oder neues Konto anlegen'))}
@@ -1397,7 +1481,8 @@ function profilePage() {
         ${row(PRIVACY_URL(), PF_IC.lock, t('Datenschutz'))}
         ${row('#/terms', PF_IC.scale, t('Rechtliches'), t('Alle Texte auf einen Blick'))}
       </nav>
-      ${u ? `<button class="prof-out" type="button" data-logout>${PF_IC.out}<span>${t('Abmelden')}</span></button>` : ''}
+      ${u ? `<button class="prof-out" type="button" data-logout>${PF_IC.out}<span>${t('Abmelden')}</span></button>
+      <a class="link prof-del" href="#/konto-loeschen">${t('Konto löschen')}</a>` : ''}
       <footer class="prof-foot"><span>Version ${APP_VERSION}</span>${resetLink()}</footer>
     </section>`,
     mount(el) {
@@ -1744,14 +1829,18 @@ function donate() {
 
 // Fame-Card: liegt verdeckt da. Antippen baut Spannung auf, dann dreht sie sich mit Licht und Sound.
 // Je höher die Stufe, desto länger die Spannung und desto größer der Gewinn-Moment.
-function card() {
+// Ohne Seriennummer die neueste Card, sonst eine bestimmte aus der Sammlung.
+function card(serial = '') {
   const acc = state.account;
-  const c = acc.cards?.[acc.cards.length - 1];
-  if (!acc.total || !c) {
-    queueMicrotask(() => go('donate'));
+  const all = acc.cards || [];
+  const idx = serial ? all.findIndex((x) => x.serial === serial) : all.length - 1;
+  const c = all[idx];
+  if (!c || (!serial && !acc.total && !c.locked)) {
+    queueMicrotask(() => location.replace(all.length ? '#/cards' : '#/donate'));
     return { html: '<section class="screen"></section>' };
   }
-  const tier = TIERS.find((t) => t.id === c.tier) || TIERS[c.stage - 1] || tierFor(c.total || acc.total);
+  const newest = idx === all.length - 1;
+  const tier = tierOfCard(c);
   // Akzentfarbe aus dem Stein selbst – Card, Licht und Funken passen zum Edelstein
   // Seite in der Farbe der Klasse (Kontostand), Funken und Licht im Ton des Steins
   const rarity = { ...tier.rarity, color: tier.tone };
@@ -1760,7 +1849,7 @@ function card() {
   const myAccts = PLATFORMS.map((p) => mainAccount(state.user, p.id)).filter(Boolean);
   const hidden = c.revealed === false;
   // Aufstieg in eine neue Farbklasse mit dieser Card? (Vergleich mit der Card davor)
-  const prevCard = acc.cards.length > 1 ? acc.cards[acc.cards.length - 2] : null;
+  const prevCard = idx > 0 ? all[idx - 1] : null;
   const classUp = !!prevCard && classFor(prevCard.total || 0) < tier.cls;
   return {
     html: `<section class="screen screen--dark screen--card lvl-${tier.level} cls-${tier.cls}${hidden ? ' is-hidden' : ' is-open'}${c.locked ? ' is-locked' : ''}" style="--rar:${clsColor}">
@@ -1827,6 +1916,11 @@ function card() {
           <span class="frame-nudge-text"><b>${t('Neue Klasse: {c}!', { c: CLASSES[tier.cls].name })}</b>${t('Hol dir deinen neuen Profilbild-Rahmen')}</span>
           <span class="frame-nudge-go" aria-hidden="true">→</span>
         </button>
+        ${all.length > 1 ? `<nav class="card-pager" aria-label="${t('Meine Cards')}">
+          <button type="button" data-turn="-1" aria-label="${t('Ältere Card')}"${idx > 0 ? '' : ' disabled'}>${PF_IC.prev}</button>
+          <a href="#/cards">${t('Card {n} von {m}', { n: idx + 1, m: all.length })}</a>
+          <button type="button" data-turn="1" aria-label="${t('Neuere Card')}"${newest ? ' disabled' : ''}>${PF_IC.next}</button>
+        </nav>` : ''}
         <div class="quick-share">
           <button class="qs qs--ig" type="button" data-share="ig">${icons.insta}<span>Story</span></button>
           <button class="qs qs--tt" type="button" data-share="tt">${icons.tiktok}<span>TikTok</span></button>
@@ -1851,7 +1945,7 @@ function card() {
             <button class="share-btn share-btn--sc" type="button" data-share="sc">${icons.snap}<span>Snapchat</span></button>
             <button class="share-btn" type="button" data-share="more">${icons.whatsapp}<span>${t('WhatsApp &amp; mehr')}</span></button>
             <button class="share-btn" type="button" data-share="save">${icons.download}<span>${t('Bild speichern')}</span></button>
-            <button class="share-btn share-btn--avatar" type="button" data-avatar>${icons.user}<span>${t('Profilbild-Rahmen')}</span></button>
+            ${newest ? `<button class="share-btn share-btn--avatar" type="button" data-avatar>${icons.user}<span>${t('Profilbild-Rahmen')}</span></button>` : ''}
           </div>
           <p class="sheet-note">${t('Format 9:16 – passt für Instagram Story, TikTok, Snapchat und WhatsApp-Status.')}</p>
         </div>
@@ -2004,12 +2098,20 @@ function card() {
           }
           // Look sofort auf die neue Stufe umstellen: Hommage-Thema erst jetzt (Stein ist aufgedeckt),
           // und nach einer Hommage-Stufe zurück zum normalen Look der Klasse
-          luxify(el, 'card');
+          luxify(el, serial ? `card/${serial}` : 'card');
           flip.setAttribute('aria-label', tier.name);
           if (needsFrame()) timers.push(setTimeout(showFrameNudge, 1800));
         }, dur * 1000));
       };
       flip.addEventListener('click', open);
+      // Blättern: die Seite ersetzen, damit „Zurück“ nicht durch alle Cards läuft
+      el.querySelectorAll('[data-turn]').forEach((b) => b.addEventListener('click', () => {
+        const to = all[idx + Number(b.dataset.turn)];
+        if (!to) return;
+        navDir = b.dataset.turn === '1' ? 'fwd' : 'back';
+        buzz(8);
+        location.replace(`#/card/${encodeURIComponent(to.serial)}`);
+      }));
 
       // Musik: verdeckt eine Spannungsschleife, aufgedeckt die Gewinn-Schleife – solange die Seite offen ist
       let stopMusic = () => {};
@@ -2192,7 +2294,7 @@ function card() {
       // erstellte Rahmen aus einer niedrigeren Klasse stammt. Verschwindet, sobald der neue gespeichert ist.
       const nudgeBtn = el.querySelector('[data-framenudge]');
       const frameCls = store.get('frameCls', null);
-      const needsFrame = () => (frameCls === null ? classUp : frameCls < avCls);
+      const needsFrame = () => newest && (frameCls === null ? classUp : frameCls < avCls); // Rahmen gehört zur neuesten Card
       const showFrameNudge = () => {
         nudgeBtn.hidden = false;
         requestAnimationFrame(() => nudgeBtn.classList.add('is-in'));
@@ -2278,9 +2380,9 @@ function card() {
         requestAnimationFrame(() => avSheet.classList.add('is-open'));
         if (!avReady) showAvatar(null);
       };
-      el.querySelector('[data-avatar]').addEventListener('click', openAvatar);
+      el.querySelector('[data-avatar]')?.addEventListener('click', openAvatar);
       // Aus dem Profil „Profilbild mit Rahmen“ gewählt: Fenster direkt öffnen (nur auf der sichtbaren Seite)
-      if (state.openAvatar) setTimeout(() => { if (!el.isConnected || !state.openAvatar) return; state.openAvatar = false; openAvatar(); }, 600);
+      if (state.openAvatar && newest) setTimeout(() => { if (!el.isConnected || !state.openAvatar) return; state.openAvatar = false; openAvatar(); }, 600);
       nudgeBtn.addEventListener('click', openAvatar);
       el.querySelector('[data-close-av]').addEventListener('click', () => {
         avSheet.classList.remove('is-open');
@@ -2317,6 +2419,34 @@ function card() {
         dia.dispose();
       };
     },
+  };
+}
+
+// Alle eigenen Cards, neueste zuerst. Verdeckte verraten weder Stein noch Klasse.
+function cardsPage() {
+  const acc = state.account;
+  const all = state.user ? [...(acc.cards || [])].filter((c) => c.serial).reverse() : [];
+  if (!all.length) return emptyScreen(state.user ? 'donate' : 'login');
+  const found = collectedStages();
+  const day = (at) => new Date(at).toLocaleDateString(isEn ? 'en-US' : 'de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const tile = (c) => {
+    const tier = tierOfCard(c);
+    const hidden = c.revealed === false;
+    return `<li><a class="mc${hidden ? ' is-hidden' : ''}${c.locked ? ' is-locked' : ''}" href="#/card/${encodeURIComponent(c.serial)}"${hidden ? '' : ` style="--c:${CLASSES[tier.cls].color}"`}>
+      <span class="mc-pic">${hidden ? '<i aria-hidden="true">?</i>' : `<img src="${gemSrc(tier.stage)}" alt="" loading="lazy" decoding="async">`}${c.locked ? `<em>${t('Gesperrt')}</em>` : ''}</span>
+      <span class="mc-txt"><b>${hidden ? t('Noch verdeckt') : tier.name}</b><small>${hidden ? t('Tippen zum Aufdecken') : `${t('Stufe {n}', { n: tier.stage })}<br>${day(c.at)}`}</small></span></a></li>`;
+  };
+  return {
+    html: `<section class="screen screen--dark screen--cards" style="--rar:${CLASSES[classFor(acc.total || 0)].color}">
+      ${backButton('back--dark')}
+      <header class="mc-head">
+        <h1 class="terms-title">${t('Meine Cards')}</h1>
+        <p>${all.length === 1 ? t('1 Card') : t('{n} Cards', { n: all.length })} · ${t('{n} von {m} Edelsteinen entdeckt', { n: found.size, m: GEM_COUNT })}</p>
+        <div class="gem-grid" aria-hidden="true">${TIERS.map((x) => `<i class="gcell${found.has(x.stage) ? ' is-found' : ''}" style="--c:${x.css}"></i>`).join('')}</div>
+      </header>
+      <ul class="mc-grid">${all.map(tile).join('')}</ul>
+      <div class="screen-foot">${button(t('Nächste Card holen'), 'data-go="donate"')}</div>
+    </section>`,
   };
 }
 
@@ -2544,7 +2674,8 @@ async function boot() {
     session = r.session;
     if (session) markAlive();
   }
-  if (!session) {
+  // Ohne gespeicherte Anmeldung gibt es nichts zu prüfen: die Bibliothek dafür gar nicht erst laden
+  if (!session && auth.hasStoredSession()) {
     const r = await auth.getSession();
     if (r.error) return; // keine Verbindung: der lokale Stand bleibt
     session = r.session;

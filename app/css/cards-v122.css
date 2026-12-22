@@ -1,0 +1,52 @@
+/* V122: Sammlung aller Cards, Blättern auf der Card-Seite, Konto löschen, 3D-Stein blendet nach dem Laden ein */
+
+/* 3D wird erst bei Bedarf geladen: weich einblenden statt aufpoppen */
+.stage3d.is-3d > canvas { animation: gem-in 0.35s ease-out both; }
+@keyframes gem-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stage3d.is-3d > canvas { animation: none; } }
+
+/* Blättern auf der Card-Seite */
+.card-pager { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 auto; }
+.card-pager button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.card-pager button:disabled { opacity: 0.25; cursor: default; }
+.card-pager .pf-ic { width: 22px; height: 22px; }
+.card-pager a { min-width: 132px; padding: 12px 6px; text-align: center; font: 700 13px/1.4 var(--mono); color: #fff; text-decoration: underline; text-decoration-color: var(--rar); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.card-pager :is(a, button):focus-visible { outline: 3px solid var(--rar); outline-offset: -2px; }
+
+/* Sammlung */
+.screen--cards { gap: 22px; padding: max(88px, calc(env(safe-area-inset-top) + 74px)) var(--gutter) max(26px, env(safe-area-inset-bottom)); }
+.screen--cards > * { flex: none; }
+.mc-head p { margin: 6px 0 14px; font-size: 13px; color: #b9b7b0; }
+.mc-head .terms-title { margin-bottom: 0; }
+.mc-head .gem-grid { max-width: none; }
+.mc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.mc { display: block; height: 100%; border: 2px solid color-mix(in srgb, var(--c, #6a6a70) 70%, #000); background: #111113; color: #fff; text-decoration: none; }
+.mc:active { transform: scale(0.97); }
+.mc:focus-visible { outline: 3px solid var(--c, #fff); outline-offset: 3px; }
+.mc-pic { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: #000; }
+.mc-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mc-pic i { position: absolute; inset: 0; display: grid; place-items: center; font: 800 56px var(--mono); font-style: normal; color: #6a6a70; }
+.mc-pic em { position: absolute; left: 0; bottom: 0; padding: 4px 8px; background: #ffd23f; color: #141414; font: 800 12px var(--mono); font-style: normal; }
+.mc.is-locked img { filter: grayscale(1) brightness(0.6); }
+.mc-txt { display: block; padding: 10px 11px 12px; }
+.mc-txt b { display: block; font: 700 14px/1.3 var(--mono); overflow-wrap: anywhere; }
+.mc-txt small { display: block; margin-top: 3px; font-size: 12px; color: #b9b7b0; }
+
+/* Konto löschen */
+.prof-del { align-self: center; padding: 10px 12px; font-size: 13px; color: #5d5d62; }
+.screen--profile:is(.lux, .hom) .prof-del { color: #b9ab8c; }
+.screen--delete { gap: 14px; }
+.del-title { margin: 6px 0 0; font: 800 24px/1.2 var(--mono); }
+.del-text { margin: 0; font-size: 14px; line-height: 1.55; }
+.del-text a { color: inherit; }
+.del-list { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
+.del-list li + li { margin-top: 4px; }
+.screen--delete form { display: grid; gap: 14px; margin-top: 8px; }
+.screen--delete .form-error { margin: 0; }
+.del-btn { min-height: 54px; border: 2.5px solid #141414; background: #c4161c; color: #fff; font: 800 15px var(--mono); cursor: pointer; }
+.del-btn:disabled { background: #d9d7d0; color: #6a6a70; border-color: #a5a39c; cursor: not-allowed; }
+.del-btn:not(:disabled):active { transform: translate(2px, 2px); }
+.del-btn:focus-visible { outline: 3px solid #141414; outline-offset: 3px; }
+.del-cancel { align-self: center; padding: 10px 12px; }
+.screen--delete:is(.lux, .hom) .del-cancel { color: #f6ecd2; }
+.screen--delete:is(.lux, .hom) .del-btn:disabled { background: #2a2620; color: #a99f8a; border-color: #5b5238; }

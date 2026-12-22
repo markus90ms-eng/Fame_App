@@ -53,3 +53,12 @@ nur wenige pro Stunde und nur an Adressen aus deinem Supabase-Team. Für echte N
 
 Solange Google oder Apple nicht eingeschaltet sind, zeigt die App beim Tippen auf den
 Knopf einen Hinweis und man registriert sich mit E-Mail.
+
+## Konto löschen (V122)
+
+1. **SQL Editor** → neuen Abschnitt „Konto löschen (V122)“ aus `server/supabase.sql` ausführen.
+2. **Edge Functions** → neue Funktion `delete-account` mit dem Inhalt von
+   `supabase/functions/delete-account/index.ts` anlegen („Verify JWT“ kann an bleiben).
+
+Erst Schritt 1, dann 2: Ohne den SQL-Teil bricht die Funktion ab, damit keine Kaufbelege verloren gehen.
+Solange beides fehlt, zeigt die App einen Hinweis mit eurer E-Mail-Adresse.

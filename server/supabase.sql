@@ -92,7 +92,7 @@ grant select, insert on public.purchase_evidence to authenticated;
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  user_id uuid not null references auth.users (id) on delete cascade,
+  user_id uuid references auth.users (id) on delete set null,  -- null = Konto gelöscht, Beleg bleibt
   amount numeric(12, 2) not null check (amount >= 1 and amount <= 999999),
   currency text not null default 'eur' check (currency = 'eur'),
   status text not null default 'open' check (status in ('open', 'paid', 'failed', 'expired')),
@@ -221,3 +221,22 @@ begin
 end $$;
 revoke all on function public.reset_test_orders() from public, anon;
 grant execute on function public.reset_test_orders() to authenticated;
+
+-- ===== Konto löschen (V122) =====
+-- Wird ein Konto gelöscht, bleiben bezahlte Bestellungen als Beleg erhalten (Aufbewahrungspflicht, Beweise bei
+-- Rückbuchungen). Sie verlieren nur den Verweis auf das Konto. Früher wurden sie mitgelöscht.
+alter table public.orders alter column user_id drop not null;
+alter table public.orders drop constraint if exists orders_user_id_fkey;
+alter table public.orders add constraint orders_user_id_fkey
+  foreign key (user_id) references auth.users (id) on delete set null;
+
+-- Sicherung für die Edge Function "delete-account": Sie löscht nur, wenn die Belege wirklich erhalten bleiben.
+create or replace function public.account_deletion_ready()
+returns boolean language sql stable set search_path = '' as $$
+  select count(*) = 2 and bool_and(c.confdeltype = 'n')
+  from pg_catalog.pg_constraint c
+  where c.contype = 'f' and c.confrelid = 'auth.users'::regclass
+    and c.conrelid in ('public.orders'::regclass, 'public.purchase_evidence'::regclass);
+$$;
+revoke all on function public.account_deletion_ready() from public, anon, authenticated;
+grant execute on function public.account_deletion_ready() to service_role;
