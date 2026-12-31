@@ -1,0 +1,30 @@
+/* V123: Startseite – Lesbarkeit, Druck-Feedback, Tippflächen (Apple-Scan) */
+
+/* 1 · Fame-Wert und Klasse lesbar (Mint vorher 2,7:1). Lux- und Hommage-Looks haben eigene Farben. */
+.screen--welcome .welcome-sub b { color: color-mix(in srgb, var(--rar) 50%, #000); }
+.lux--gold.screen--welcome .welcome-sub b { color: #e6c46a; }
+.hom.screen--welcome .welcome-sub b { color: var(--h-acc) !important; }
+
+/* 2 · Druck-Feedback sofort beim Antippen ("scale" stört laufende transform-Animationen nicht) */
+.newhere, .check-teaser, .lang-switch button, .screen--welcome .home-gem-tilt-permission { transition: scale 0.1s ease-out; }
+.newhere:active, .check-teaser:active, .screen--welcome .home-gem-tilt-permission:active { scale: 0.97; }
+.lang-switch button:active { scale: 0.94; }
+.lang-switch button:not(.is-on):active { background: #e3e3de; }
+
+/* 3 · 3D-Knopf: Abstand zur Begrüßung, gleiche Form wie die anderen Knöpfe, größere Tippfläche */
+.screen--welcome .welcome-vault > .home-gem-tilt-permission { bottom: 8px; border-radius: 0; }
+.screen--welcome.lux .welcome-vault > .home-gem-tilt-permission { border-radius: 8px; }
+.screen--welcome .home-gem-tilt-permission::after { content: ''; position: absolute; inset: -8px 0; }
+/* Höhlen-Look: über der Anzeige „Stufe 14“ bleiben */
+.screen--welcome.hom--cave .welcome-vault > .home-gem-tilt-permission { bottom: 22px; }
+
+/* 4 · DE/EN: Tippfläche 44 × 44. Nur auf der Startseite auch sichtbar größer; auf Login und Registrieren
+   bleibt der Schalter klein (sonst ragt er in den Stein) und bekommt nur eine größere unsichtbare Tippfläche. */
+.lang-switch button { position: relative; }
+.lang-switch button::after { content: ''; position: absolute; inset: -9px 0; }
+.lang-switch button:first-of-type::after { left: -12px; }
+.lang-switch button:last-of-type::after { right: -12px; }
+.screen--splash .lang-switch button { min-width: 44px; min-height: 40px; }
+.screen--splash .lang-switch button::after { inset: -2px 0; }
+/* auf gleicher Höhe wie der Profilknopf */
+.screen--splash:not(.screen--welcome) .lang-switch { top: max(18px, env(safe-area-inset-top)); }

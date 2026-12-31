@@ -85,7 +85,7 @@ function saveUser(u = state.user) {
 const saveDraft = () => store.set('regdraft', state.regDraft);
 
 // Version (gleich wie der Cache-Name in sw.js) – klein unten auf der Startseite, zum Prüfen von Updates
-export const APP_VERSION = '122';
+export const APP_VERSION = '123';
 // Fassung von AGB und Widerrufsbelehrung, der beim Kauf zugestimmt wird
 const LEGAL_VERSION = '2026-10';
 
@@ -2664,6 +2664,9 @@ function rankingPage(mode) {
 // Zurück von Apple/Google oder einem Mail-Link? Erst die Adresse aufräumen, dann zeichnen.
 const urlReturn = auth.takeUrlReturn();
 render();
+
+// iPhone zeigt :active nur, wenn irgendwo ein Touch-Zuhörer hängt – damit reagieren Knöpfe sofort beim Antippen
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 async function boot() {
   if (urlReturn?.error) toast(auth.text({ code: urlReturn.code, message: urlReturn.error }));
